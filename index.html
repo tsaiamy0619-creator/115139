@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>餅乾點擊大亨 - Cookie Clicker</title>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    body {
+      margin: 0;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: #261912;
+      color: #fdf3e7;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      background: #180f0b;
+      border-bottom: 2px solid #6e4e3b;
+      padding: 12px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand { font-size: 1.2rem; font-weight: bold; color: #f5b942; }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: 1px solid #6e4e3b;
+      background: #4a3326;
+      color: #fdf3e7;
+      padding: 6px 12px;
+      border-radius: 6px;
+    }
+    button:hover:not(:disabled) { background: #5c4030; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    main {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 16px;
+      padding: 16px;
+      max-width: 1280px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+    .panel {
+      background: #3a271d;
+      border: 2px solid #6e4e3b;
+      border-radius: 12px;
+      padding: 16px;
+    }
+    .cookie-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      min-height: 380px;
+    }
+    .score { font-size: 2.2rem; font-weight: bold; margin: 6px 0; }
+    .cps { color: #c9b29c; margin-bottom: 16px; }
+    #cookie-btn {
+      background: none;
+      border: none;
+      width: 220px;
+      height: 220px;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 0.08s;
+    }
+    #cookie-btn:active { transform: scale(0.92); }
+    h2 {
+      font-size: 1.05rem;
+      color: #f5b942;
+      border-bottom: 1px solid #6e4e3b;
+      padding-bottom: 6px;
+      margin: 0 0 12px 0;
+    }
+    .list { display: flex; flex-direction: column; gap: 8px; }
+    .card {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      text-align: left;
+      padding: 10px 12px;
+      width: 100%;
+    }
+    .cost { color: #f5b942; font-weight: bold; }
+    .muted { color: #c9b29c; font-size: 0.85rem; }
+    .count { font-size: 1.4rem; font-weight: bold; }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      padding: 6px 10px;
+      background: rgba(0, 0, 0, 0.25);
+      border-radius: 6px;
+      margin-bottom: 6px;
+    }
+    .float-text {
+      position: fixed;
+      pointer-events: none;
+      font-weight: bold;
+      font-size: 1.3rem;
+      color: #fff6d6;
+      animation: floatUp 0.8s ease-out forwards;
+      z-index: 999;
+    }
+    @keyframes floatUp {
+      0% { opacity: 1; transform: translate(-50%, -10px); }
+      100% { opacity: 0; transform: translate(-50%, -80px); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">🍪 餅乾點擊大亨</div>
+    <div>
+      <button id="save-btn">手動存檔</button>
+      <button id="reset-btn">重置進度</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="panel cookie-zone">
+      <div class="score"><span id="cookie-count">0</span> 塊餅乾</div>
+      <div class="cps">每秒產量：<span id="cps-count">0.0</span> 塊</div>
+      <button id="cookie-btn" aria-label="點擊烘焙餅乾">
+        <svg viewBox="0 0 200 200" width="100%" height="100%">
+          <circle cx="100" cy="100" r="90" fill="#c47e37" stroke="#6b3810" stroke-width="5" />
+          <circle cx="64" cy="58" r="11" fill="#462511" />
+          <circle cx="128" cy="52" r="9" fill="#3a1e0d" />
+          <circle cx="102" cy="96" r="13" fill="#462511" />
+          <circle cx="56" cy="118" r="10" fill="#3a1e0d" />
+          <circle cx="144" cy="112" r="12" fill="#462511" />
+          <circle cx="95" cy="148" r="11" fill="#3a1e0d" />
+        </svg>
+      </button>
+    </section>
+
+    <section class="panel">
+      <h2>升級項目</h2>
+      <div class="list" id="upgrades-container" style="margin-bottom: 18px;"></div>
+      <h2>統計資訊</h2>
+      <div class="stat-row"><span>每次點擊產量</span><strong id="stat-cpc">1</strong></div>
+      <div class="stat-row"><span>總點擊次數</span><strong id="stat-clicks">0</strong></div>
+      <div class="stat-row"><span>生涯總餅乾</span><strong id="stat-total">0</strong></div>
+    </section>
+
+    <section class="panel">
+      <h2>建築商店</h2>
+      <div class="list" id="shop-container"></div>
+    </section>
+  </main>
+
+  <script>
+    var SAVE_KEY = "cookie_clicker_safe_v1";
+    var BUILDINGS = [
+      { id: "cursor",  name: "自動游標", icon: "🖱️", baseCost: 15,      baseCps: 0.5 },
+      { id: "grandma", name: "烘焙阿嬤", icon: "👵", baseCost: 100,     baseCps: 2 },
+      { id: "farm",    name: "餅乾農場", icon: "🌾", baseCost: 1100,    baseCps: 10 },
+      { id: "mine",    name: "可可礦場", icon: "⛏️", baseCost: 12000,   baseCps: 50 },
+      { id: "factory", name: "餅乾工廠", icon: "🏭", baseCost: 130000,  baseCps: 260 }
+    ];
+    var UPGRADES = [
+      { id: "click1", name: "加強食指", cost: 50,   desc: "點擊產量 x2", mult: 2 },
+      { id: "click2", name: "黃金滑鼠", cost: 500,  desc: "點擊產量 x2", mult: 2 },
+      { id: "click3", name: "極速連點", cost: 5000, desc: "點擊產量 x2", mult: 2 }
+    ];
+
+    var state = {
+      cookies: 0,
+      totalCookies: 0,
+      totalClicks: 0,
+      buildings: { cursor: 0, grandma: 0, farm: 0, mine: 0, factory: 0 },
+      upgrades: {}
+    };
+
+    function formatNum(n) {
+      return Math.floor(n).toLocaleString("zh-TW");
+    }
+
+    function getCpc() {
+      var cpc = 1;
+      for (var i = 0; i < UPGRADES.length; i++) {
+        if (state.upgrades[UPGRADES[i].id]) cpc *= UPGRADES[i].mult;
+      }
+      return cpc;
+    }
+
+    function getCps() {
+      var total = 0;
+      for (var i = 0; i < BUILDINGS.length; i++) {
+        var b = BUILDINGS[i];
+        total += (state.buildings[b.id] || 0) * b.baseCps;
+      }
+      return total;
+    }
+
+    function getCost(b) {
+      return Math.floor(b.baseCost * Math.pow(1.15, state.buildings[b.id] || 0));
+    }
+
+    function spawnFloat(x, y, text) {
+      var el = document.createElement("div");
+      el.className = "float-text";
+      el.textContent = text;
+      el.style.left = x + "px";
+      el.style.top = y + "px";
+      document.body.appendChild(el);
+      setTimeout(function() { if (el.parentNode) el.parentNode.removeChild(el); }, 800);
+    }
+
+    function saveGame() {
+      try { localStorage.setItem(SAVE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function loadGame() {
+      try {
+        var raw = localStorage.getItem(SAVE_KEY);
+        if (raw) {
+          var parsed = JSON.parse(raw);
+          if (parsed && typeof parsed.cookies === "number") state = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function renderShop() {
+      var box = document.getElementById("shop-container");
+      box.innerHTML = "";
+      for (var i = 0; i < BUILDINGS.length; i++) {
+        (function(b) {
+          var cost = getCost(b);
+          var btn = document.createElement("button");
+          btn.className = "card";
+          btn.id = "b-" + b.id;
+          btn.disabled = state.cookies < cost;
+          btn.innerHTML =
+            "<div><strong>" + b.icon + " " + b.name + "</strong>" +
+            "<div class='muted'>花費：<span class='cost'>" + formatNum(cost) + "</span> ｜ 每秒 +" + b.baseCps + "</div></div>" +
+            "<div class='count'>" + (state.buildings[b.id] || 0) + "</div>";
+          btn.onclick = function() {
+            var c = getCost(b);
+            if (state.cookies < c) return;
+            state.cookies -= c;
+            state.buildings[b.id] = (state.buildings[b.id] || 0) + 1;
+            renderShop();
+            updateUI();
+          };
+          box.appendChild(btn);
+        })(BUILDINGS[i]);
+      }
+    }
+
+    function renderUpgrades() {
+      var box = document.getElementById("upgrades-container");
+      box.innerHTML = "";
+      var hasAny = false;
+      for (var i = 0; i < UPGRADES.length; i++) {
+        (function(u) {
+          if (state.upgrades[u.id]) return;
+          hasAny = true;
+          var btn = document.createElement("button");
+          btn.className = "card";
+          btn.id = "u-" + u.id;
+          btn.disabled = state.cookies < u.cost;
+          btn.innerHTML =
+            "<div><strong>" + u.name + "</strong><div class='muted'>" + u.desc + "</div></div>" +
+            "<div class='cost'>🍪 " + formatNum(u.cost) + "</div>";
+          btn.onclick = function() {
+            if (state.cookies < u.cost) return;
+            state.cookies -= u.cost;
+            state.upgrades[u.id] = true;
+            renderUpgrades();
+            updateUI();
+          };
+          box.appendChild(btn);
+        })(UPGRADES[i]);
+      }
+      if (!hasAny) box.innerHTML = "<div class='muted'>已購買所有升級！</div>";
+    }
+
+    function updateUI() {
+      document.getElementById("cookie-count").textContent = formatNum(state.cookies);
+      document.getElementById("cps-count").textContent = getCps().toFixed(1);
+      document.getElementById("stat-cpc").textContent = formatNum(getCpc());
+      document.getElementById("stat-clicks").textContent = formatNum(state.totalClicks);
+      document.getElementById("stat-total").textContent = formatNum(state.totalCookies);
+
+      for (var i = 0; i < BUILDINGS.length; i++) {
+        var b = BUILDINGS[i];
+        var bBtn = document.getElementById("b-" + b.id);
+        if (bBtn) bBtn.disabled = state.cookies < getCost(b);
+      }
+      for (var j = 0; j < UPGRADES.length; j++) {
+        var u = UPGRADES[j];
+        var uBtn = document.getElementById("u-" + u.id);
+        if (uBtn) uBtn.disabled = state.cookies < u.cost;
+      }
+    }
+
+    document.getElementById("cookie-btn").onclick = function(e) {
+      var gain = getCpc();
+      state.cookies += gain;
+      state.totalCookies += gain;
+      state.totalClicks += 1;
+      spawnFloat(e.clientX || window.innerWidth / 2, e.clientY || window.innerHeight / 2, "+" + gain);
+      updateUI();
+    };
+
+    document.getElementById("save-btn").onclick = function() {
+      saveGame();
+      alert("已存檔！");
+    };
+
+    document.getElementById("reset-btn").onclick = function() {
+      if (confirm("確定要重置所有進度嗎？")) {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        location.reload();
+      }
+    };
+
+    setInterval(function() {
+      var gained = getCps() * 0.1;
+      state.cookies += gained;
+      state.totalCookies += gained;
+      updateUI();
+    }, 100);
+
+    setInterval(saveGame, 10000);
+
+    loadGame();
+    renderUpgrades();
+    renderShop();
+    updateUI();
+  </script>
+</body>
+</html>
